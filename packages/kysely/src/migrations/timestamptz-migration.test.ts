@@ -22,16 +22,21 @@ function fixture(name: string): string {
 }
 
 describe("migration registry", () => {
-  it.each(DATABASE_TYPES)("lists 0001 then 0002 for %s", (dbType) => {
+  it.each(DATABASE_TYPES)("lists 0001, 0002 and 0003 for %s", (dbType) => {
     expect(Object.keys(createMigrations(dbType))).toEqual([
       "0001_init",
       "0002_timestamptz",
+      "0003_tenant_id",
     ]);
   });
 
   it("exposes the same migrations through the provider", async () => {
     const migrations = await createMigrationProvider("postgres").getMigrations();
-    expect(Object.keys(migrations)).toEqual(["0001_init", "0002_timestamptz"]);
+    expect(Object.keys(migrations)).toEqual([
+      "0001_init",
+      "0002_timestamptz",
+      "0003_tenant_id",
+    ]);
   });
 });
 
@@ -48,6 +53,12 @@ describe("frozen migration SQL", () => {
   it.each(DATABASE_TYPES)("0002_timestamptz is unchanged for %s", async (dbType) => {
     expect(await generateMigrationSql("0002_timestamptz", dbType)).toBe(
       fixture(`0002_timestamptz.${dbType}.sql`),
+    );
+  });
+
+  it.each(DATABASE_TYPES)("0003_tenant_id is unchanged for %s", async (dbType) => {
+    expect(await generateMigrationSql("0003_tenant_id", dbType)).toBe(
+      fixture(`0003_tenant_id.${dbType}.sql`),
     );
   });
 
@@ -92,7 +103,7 @@ describe("0002_timestamptz on postgres", () => {
     const all = await generateAllMigrationSql("postgres", {
       timestampSourceTimeZone: "+08:00",
     });
-    expect(Object.keys(all)).toEqual(["0001_init", "0002_timestamptz"]);
+    expect(Object.keys(all)).toEqual(["0001_init", "0002_timestamptz", "0003_tenant_id"]);
     expect(all["0002_timestamptz"]).toContain("at time zone '+08:00'");
   });
 
@@ -189,6 +200,26 @@ describe("mysql migrations", () => {
   });
 });
 
+
+describe("0003_tenant_id", () => {
+  it.each(DATABASE_TYPES)(
+    "is part of the full script for a fresh %s database",
+    async (dbType) => {
+      const all = await generateAllMigrationSql(dbType);
+      const sql = all["0003_tenant_id"]!;
+      expect(sql).toMatch(/alter table .upload_sessions. add column .?tenant_id.? /);
+      expect(sql).toMatch(/alter table .files. add column .?tenant_id.? /);
+      expect(sql).toContain("idx_files_tenant_owner");
+    },
+  );
+
+  it("indexes 191-character prefixes on mysql, like idx_files_owner", async () => {
+    const sql = await generateMigrationSql("0003_tenant_id", "mysql");
+    expect(sql).toContain("(tenant_id(191), owner_id(191))");
+    // No charset of its own: the column inherits the table's utf8mb4_bin.
+    expect(sql).not.toMatch(/character set|collate/i);
+  });
+});
 describe("generateMigrationSql", () => {
   it("throws a ValidationError for an unknown migration key", async () => {
     const error = await generateMigrationSql("9999_nope", "postgres").catch(

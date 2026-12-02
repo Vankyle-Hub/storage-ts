@@ -18,6 +18,7 @@ export interface CreateUploadSessionInput {
   readonly providerSessionData?: JsonObject | undefined;
   readonly createdBy?: string | undefined;
   readonly ownerId?: string | undefined;
+  readonly tenantId?: string | undefined;
   readonly metadata?: JsonObject | undefined;
   readonly expiresAt?: Date | undefined;
 }

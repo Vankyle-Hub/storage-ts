@@ -24,6 +24,7 @@ export interface UploadSessionDoc {
   providerSessionData?: JsonObject | undefined;
   createdBy?: string | undefined;
   ownerId?: string | undefined;
+  tenantId?: string | undefined;
   metadata?: JsonObject | undefined;
   createdAt: string;
   updatedAt: string;
@@ -62,6 +63,7 @@ export function uploadSessionDocToModel(doc: UploadSessionDoc): UploadSession {
     providerSessionData: doc.providerSessionData,
     createdBy: doc.createdBy,
     ownerId: doc.ownerId,
+    tenantId: doc.tenantId,
     metadata: doc.metadata,
     createdAt: new Date(doc.createdAt),
     updatedAt: new Date(doc.updatedAt),

@@ -36,6 +36,7 @@ export class CosmosUploadSessionStore implements IUploadSessionStore {
       providerSessionData: input.providerSessionData,
       createdBy: input.createdBy,
       ownerId: input.ownerId,
+      tenantId: input.tenantId,
       metadata: input.metadata,
       createdAt: now,
       updatedAt: now,

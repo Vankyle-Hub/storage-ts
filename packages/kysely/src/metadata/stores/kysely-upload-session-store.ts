@@ -42,6 +42,7 @@ export class KyselyUploadSessionStore implements IUploadSessionStore {
         : null,
       created_by: input.createdBy ?? null,
       owner_id: input.ownerId ?? null,
+      tenant_id: input.tenantId ?? null,
       metadata: input.metadata ? JSON.stringify(input.metadata) : null,
       created_at: now,
       updated_at: now,

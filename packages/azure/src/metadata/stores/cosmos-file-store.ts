@@ -24,6 +24,7 @@ export class CosmosFileStore implements IFileStore {
       pk: input.id,
       type: "file",
       ownerId: input.ownerId,
+      tenantId: input.tenantId,
       displayName: input.displayName,
       mimeType: input.mimeType,
       size: input.size,

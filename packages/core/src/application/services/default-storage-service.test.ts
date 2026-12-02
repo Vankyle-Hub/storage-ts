@@ -20,6 +20,7 @@ import type {
 import {
   CapabilityNotSupportedError,
   MetadataNotFoundError,
+  ValidationError,
 } from "@vankyle/storage-shared";
 
 const minimalReadUrlRequest: GetReadUrlRequest = { fileId: "file-1" };
@@ -1305,4 +1306,101 @@ describe("DefaultStorageService", () => {
       );
     });
   });
+});
+
+describe("DefaultStorageService tenantId", () => {
+  function openSession(tenantId?: string) {
+    return {
+      id: "session-t",
+      provider: StorageProvider.S3,
+      bucket: "test-bucket",
+      objectKey: "acme/owner-1/key.txt",
+      providerUploadId: "upload-1",
+      mode: UploadMode.Multipart,
+      status: UploadSessionStatus.InProgress,
+      ownerId: "owner-1",
+      ...(tenantId !== undefined ? { tenantId } : {}),
+    };
+  }
+
+  it("places tenantId before ownerId in the object key and stores it on the session", async () => {
+    const { service, metadata } = createService();
+
+    await service.createUploadSession({
+      fileName: "report.pdf",
+      ownerId: "owner-1",
+      tenantId: "acme",
+    });
+
+    const call = (metadata.uploads.createSession as Mock).mock.calls[0]![0];
+    expect(call.tenantId).toBe("acme");
+    expect(call.objectKey).toMatch(/^acme\/owner-1\/[0-9a-f-]{36}\.pdf$/);
+  });
+
+  it("leaves the key and session unchanged without tenantId", async () => {
+    const { service, metadata } = createService();
+
+    await service.createUploadSession({ ownerId: "owner-1" });
+
+    const call = (metadata.uploads.createSession as Mock).mock.calls[0]![0];
+    expect(call.tenantId).toBeUndefined();
+    expect(call.objectKey).toMatch(/^owner-1\/[0-9a-f-]{36}$/);
+  });
+
+  it("gives the created file the session's tenantId", async () => {
+    const { service, metadata } = createService();
+    (metadata.uploads.getSession as Mock).mockResolvedValue(openSession("acme"));
+    (metadata.uploads.listParts as Mock).mockResolvedValue([]);
+
+    await service.completeUploadSession({
+      sessionId: "session-t",
+      createFile: { displayName: "key.txt" },
+    });
+
+    expect(metadata.files.createFile).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: "acme", ownerId: "owner-1" }),
+    );
+  });
+
+  it("accepts a createFile.tenantId equal to the session's", async () => {
+    const { service, metadata } = createService();
+    (metadata.uploads.getSession as Mock).mockResolvedValue(openSession("acme"));
+    (metadata.uploads.listParts as Mock).mockResolvedValue([]);
+
+    await service.completeUploadSession({
+      sessionId: "session-t",
+      createFile: { displayName: "key.txt", tenantId: "acme" },
+    });
+
+    expect(metadata.files.createFile).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: "acme" }),
+    );
+  });
+
+  it.each([
+    ["another tenant", "acme"],
+    ["a session without a tenant", undefined],
+  ])(
+    "refuses a createFile.tenantId that differs from %s before any provider call or write",
+    async (_label, sessionTenant) => {
+      const { service, storage, metadata } = createService();
+      (metadata.uploads.getSession as Mock).mockResolvedValue(openSession(sessionTenant));
+      (metadata.uploads.listParts as Mock).mockResolvedValue([]);
+
+      const error = await service
+        .completeUploadSession({
+          sessionId: "session-t",
+          createFile: { displayName: "key.txt", tenantId: "globex" },
+        })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ValidationError);
+      expect((error as ValidationError).field).toBe("tenantId");
+      expect(storage.completeUploadSession).not.toHaveBeenCalled();
+      expect(storage.headObject).not.toHaveBeenCalled();
+      expect(metadata.uploads.updateSession).not.toHaveBeenCalled();
+      expect(metadata.blobs.createBlob).not.toHaveBeenCalled();
+      expect(metadata.files.createFile).not.toHaveBeenCalled();
+    },
+  );
 });

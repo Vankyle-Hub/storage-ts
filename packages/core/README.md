@@ -74,10 +74,10 @@ See the [Getting Started guide](../../docs/getting-started.md) for full usage ex
 
 ## Object key policy
 
-By default, `DefaultObjectKeyPolicy` generates keys as:
+By default, `DefaultObjectKeyPolicy` generates keys as (`tenantId` and `ownerId` are optional and come from `createUploadSession`):
 
 ```
-[prefix/][ownerId/]<uuid>[.ext]
+[prefix/][tenantId/][ownerId/]<uuid>[.ext]
 ```
 
 Override by implementing `IObjectKeyPolicy`:

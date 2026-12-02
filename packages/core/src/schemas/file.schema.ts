@@ -6,6 +6,7 @@ const jsonObjectSchema = z.record(z.string(), z.json());
 export const fileSchema = z.object({
   id: z.string(),
   ownerId: z.string().optional(),
+  tenantId: z.string().optional(),
   displayName: z.string().min(1),
   mimeType: z.string().optional(),
   currentVersionId: z.string().optional(),

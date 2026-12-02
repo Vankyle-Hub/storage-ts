@@ -232,3 +232,41 @@ describe("isUniqueViolation", () => {
     expect(isUniqueViolation(error)).toBe(false);
   });
 });
+
+describe("mysql tenant_id write path", () => {
+  it("binds tenant_id when creating a file and maps it back", async () => {
+    const now = new Date(Date.UTC(2026, 0, 31, 8));
+    const row = {
+      id: "file-1",
+      owner_id: "user-1",
+      tenant_id: "acme",
+      display_name: "A",
+      mime_type: null,
+      current_version_id: null,
+      size: null,
+      parent_id: null,
+      status: "active",
+      created_at: now,
+      updated_at: now,
+      deleted_at: null,
+      metadata: null,
+    };
+    const { db, queries } = mysqlKysely((query) => {
+      if (query.sql.includes("cast(")) return [{ probe: new Date(Date.UTC(2000, 0, 1)) }];
+      return query.sql.startsWith("select") ? [row] : [];
+    });
+    const store = new KyselyMetadataStore(db);
+
+    const file = await store.files.createFile({
+      id: "file-1",
+      ownerId: "user-1",
+      tenantId: "acme",
+      displayName: "A",
+    });
+
+    expect(file.tenantId).toBe("acme");
+    const insert = queries.find((query) => query.sql.startsWith("insert"))!;
+    expect(insert.sql).toContain("`tenant_id`");
+    expect(insert.parameters).toContain("acme");
+  });
+});

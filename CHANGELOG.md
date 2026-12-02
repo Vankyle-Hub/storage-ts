@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+This release has a database migration. Run `0003_tenant_id` before
+deploying it (Kysely stores), even if you do not use `tenantId`.
+
+### Added
+
+- **Optional `tenantId` next to `ownerId`** on `File`, `UploadSession`, their
+  schemas, `CreateFileInput`, `CreateUploadSessionInput`,
+  `CreateUploadSessionRequest`, `CompleteUploadSessionRequest.createFile`
+  and `ObjectKeyPolicyInput`. The file created by `completeUploadSession`
+  gets the session's `tenantId`; a `createFile.tenantId` that differs from
+  it is refused with `ValidationError` (`field: "tenantId"`) before any
+  provider call, because the tenant is part of the object key. (#72)
+- **`DefaultObjectKeyPolicy` places the tenant before the owner:**
+  `[prefix/][tenantId/][ownerId/]<uuid>[.ext]`. Without `tenantId` keys are
+  unchanged. (#72)
+- **Migration `0003_tenant_id`** (`@vankyle/storage-kysely`): nullable
+  `tenant_id` on `upload_sessions` and `files`, and the index
+  `idx_files_tenant_owner` on `files (tenant_id, owner_id)`, for PostgreSQL,
+  MySQL and SQLite/D1. See `docs/migrations.md`. (#72)
+- The Cosmos DB stores (`@vankyle/storage-azure`) store and return
+  `tenantId`; existing documents read as `undefined`. (#72)
+
+Custom `IFileStore` / `IUploadSessionStore` implementations keep compiling
+but should persist `tenantId` from the create inputs.
+
 ## 0.6.1
 
 ### Security

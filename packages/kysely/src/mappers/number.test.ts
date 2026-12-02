@@ -43,6 +43,7 @@ describe("row mappers with PostgreSQL-style bigint strings", () => {
       provider_session_data: null,
       created_by: null,
       owner_id: null,
+      tenant_id: null,
       metadata: null,
       created_at: now,
       updated_at: now,

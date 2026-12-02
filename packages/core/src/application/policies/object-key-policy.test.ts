@@ -63,3 +63,33 @@ describe("DefaultObjectKeyPolicy", () => {
     expect(key1).not.toBe(key2);
   });
 });
+
+describe("DefaultObjectKeyPolicy tenantId", () => {
+  const policy = new DefaultObjectKeyPolicy();
+  const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+  it("generates <prefix>/<tenantId>/<ownerId>/<id><ext> when both are given", () => {
+    const key = policy.generate({
+      prefix: "files",
+      tenantId: "acme",
+      ownerId: "user-1",
+      fileName: "photo.JPG",
+    });
+    expect(key).toMatch(new RegExp(`^files/acme/user-1/${UUID}\.jpg$`));
+  });
+
+  it("keeps <prefix>/<ownerId>/<id><ext> without tenantId", () => {
+    const key = policy.generate({ prefix: "files", ownerId: "user-1", fileName: "a.txt" });
+    expect(key).toMatch(new RegExp(`^files/user-1/${UUID}\.txt$`));
+  });
+
+  it("generates <prefix>/<tenantId>/<id> when only tenantId is given", () => {
+    const key = policy.generate({ prefix: "files", tenantId: "acme" });
+    expect(key).toMatch(new RegExp(`^files/acme/${UUID}$`));
+  });
+
+  it("skips an empty tenantId like an empty ownerId", () => {
+    const key = policy.generate({ tenantId: "", ownerId: "user-1" });
+    expect(key).toMatch(new RegExp(`^user-1/${UUID}$`));
+  });
+});

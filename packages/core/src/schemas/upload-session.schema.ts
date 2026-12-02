@@ -24,6 +24,7 @@ export const uploadSessionSchema = z.object({
   providerSessionData: jsonObjectSchema.optional(),
   createdBy: z.string().optional(),
   ownerId: z.string().optional(),
+  tenantId: z.string().optional(),
   metadata: jsonObjectSchema.optional(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),

@@ -25,6 +25,7 @@ export function uploadSessionRowToModel(row: UploadSessionRow): UploadSession {
     providerSessionData: parseJson(row.provider_session_data),
     createdBy: row.created_by ?? undefined,
     ownerId: row.owner_id ?? undefined,
+    tenantId: row.tenant_id ?? undefined,
     metadata: parseJson(row.metadata),
     createdAt: ensureDate(row.created_at),
     updatedAt: ensureDate(row.updated_at),
