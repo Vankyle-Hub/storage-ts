@@ -28,6 +28,7 @@ export class KyselyFileStore implements IFileStore {
     const row = await this.dialect.insertRow(this.db, "files", {
       id: input.id,
       owner_id: input.ownerId ?? null,
+      tenant_id: input.tenantId ?? null,
       display_name: input.displayName,
       mime_type: input.mimeType ?? null,
       current_version_id: null,

@@ -77,6 +77,7 @@ export class DefaultStorageService implements IStorageService {
       fileName: request.fileName,
       mimeType: request.mimeType,
       ownerId: request.ownerId,
+      tenantId: request.tenantId,
       prefix: this.objectKeyPrefix,
     });
     // Reject a bad key now, before a provider upload is opened or a session
@@ -130,6 +131,7 @@ export class DefaultStorageService implements IStorageService {
       providerUploadId,
       createdBy: request.createdBy,
       ownerId: request.ownerId,
+      tenantId: request.tenantId,
       metadata: request.metadata,
       expiresAt,
     });
@@ -278,6 +280,18 @@ export class DefaultStorageService implements IStorageService {
     // sessions must not produce a blob at all.
     this.assertWritable(session, "completeUploadSession");
 
+    // The tenant is part of the object key, so the file cannot move to
+    // another tenant. Refuse before the provider completes the upload.
+    const createFileTenantId = request.createFile?.tenantId;
+    if (createFileTenantId !== undefined && createFileTenantId !== session.tenantId) {
+      throw new ValidationError(
+        `createFile.tenantId '${createFileTenantId}' differs from the tenantId of upload session ${session.id} (` +
+          (session.tenantId === undefined ? "none" : `'${session.tenantId}'`) +
+          ")",
+        "tenantId",
+      );
+    }
+
     let etag: string | undefined;
 
     if (session.mode === UploadMode.Multipart && session.providerUploadId) {
@@ -350,6 +364,8 @@ export class DefaultStorageService implements IStorageService {
       file = await this.metadata.files.createFile({
         id: fileId,
         ownerId: request.createFile.ownerId ?? session.ownerId,
+        // Equal to createFile.tenantId when that is given (checked above).
+        tenantId: session.tenantId,
         displayName: request.createFile.displayName,
         mimeType: blob.mimeType,
         size: blob.size,

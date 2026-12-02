@@ -11,6 +11,7 @@ export function fileRowToModel(row: FileRow): File {
   return {
     id: row.id,
     ownerId: row.owner_id ?? undefined,
+    tenantId: row.tenant_id ?? undefined,
     displayName: row.display_name,
     mimeType: row.mime_type ?? undefined,
     currentVersionId: row.current_version_id ?? undefined,

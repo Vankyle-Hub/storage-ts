@@ -15,6 +15,8 @@ export interface UploadSessionsTable {
   provider_session_data: string | null;
   created_by: string | null;
   owner_id: string | null;
+  /** Added by migration 0003. */
+  tenant_id: string | null;
   metadata: string | null;
   created_at: ColumnType<Date, Date | string, Date | string>;
   updated_at: ColumnType<Date, Date | string, Date | string>;
@@ -63,6 +65,8 @@ export interface BlobReferencesTable {
 export interface FilesTable {
   id: string;
   owner_id: string | null;
+  /** Added by migration 0003. */
+  tenant_id: string | null;
   display_name: string;
   mime_type: string | null;
   current_version_id: string | null;

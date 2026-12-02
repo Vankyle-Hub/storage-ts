@@ -6,6 +6,7 @@ import type { FileStatus } from "@/domain/enums/file-status";
 export interface CreateFileInput {
   readonly id: string;
   readonly ownerId?: string | undefined;
+  readonly tenantId?: string | undefined;
   readonly displayName: string;
   readonly mimeType?: string | undefined;
   readonly size?: number | undefined;

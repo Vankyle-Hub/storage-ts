@@ -6,6 +6,7 @@ export interface FileDoc {
   pk: string;
   type: "file";
   ownerId?: string | undefined;
+  tenantId?: string | undefined;
   displayName: string;
   mimeType?: string | undefined;
   currentVersionId?: string | undefined;
@@ -37,6 +38,7 @@ export function fileDocToModel(doc: FileDoc): File {
   return {
     id: doc.id,
     ownerId: doc.ownerId,
+    tenantId: doc.tenantId,
     displayName: doc.displayName,
     mimeType: doc.mimeType,
     currentVersionId: doc.currentVersionId,

@@ -258,6 +258,52 @@ describe.skipIf(!sqlite)("KyselyMetadataStore on SQLite", () => {
     expect(blob?.createdAt.toISOString()).toBe("2026-01-31T08:00:00.000Z");
   });
 
+  describe("tenantId", () => {
+    it("round-trips tenantId through a session and the file created from it", async () => {
+      const service = new DefaultStorageService({
+        storage: fakeStorage(),
+        metadata,
+        bucket: "bucket",
+      });
+
+      const { session } = await service.createUploadSession({
+        mode: UploadMode.Single,
+        fileName: "a.txt",
+        ownerId: "user-1",
+        tenantId: "acme",
+      });
+      expect(session.tenantId).toBe("acme");
+      expect(session.objectKey).toMatch(/^acme\/user-1\/[0-9a-f-]{36}\.txt$/);
+      expect((await service.getUploadSession(session.id))?.tenantId).toBe("acme");
+
+      const { file } = await service.completeUploadSession({
+        sessionId: session.id,
+        createFile: { displayName: "A" },
+      });
+      expect(file?.tenantId).toBe("acme");
+      expect((await service.getFile(file!.id))?.tenantId).toBe("acme");
+    });
+
+    it("stores NULL and reads undefined without tenantId", async () => {
+      const service = new DefaultStorageService({
+        storage: fakeStorage(),
+        metadata,
+        bucket: "bucket",
+      });
+
+      const { session } = await service.createUploadSession({ mode: UploadMode.Single });
+      const { file } = await service.completeUploadSession({
+        sessionId: session.id,
+        createFile: { displayName: "A" },
+      });
+
+      expect((await service.getUploadSession(session.id))?.tenantId).toBeUndefined();
+      expect((await service.getFile(file!.id))?.tenantId).toBeUndefined();
+      const raw = database.prepare("select tenant_id from files").all() as { tenant_id: unknown }[];
+      expect(raw).toEqual([{ tenant_id: null }]);
+    });
+  });
+
   describe("addPart", () => {
     async function createMultipartSession(id: string) {
       await metadata.uploads.createSession({
@@ -414,6 +460,74 @@ describe.skipIf(!sqlite)("KyselyMetadataStore on SQLite", () => {
         mode: UploadMode.Single,
       }),
     ).rejects.toThrow();
+  });
+});
+
+describe.skipIf(!sqlite)("0003_tenant_id on SQLite", () => {
+  let database: DatabaseSync;
+  let db: Kysely<StorageDatabase>;
+  let migrator: Migrator;
+
+  beforeEach(() => {
+    database = new sqlite!.DatabaseSync(":memory:");
+    db = new Kysely<StorageDatabase>({ dialect: new NodeSqliteDialect(database) });
+    migrator = new Migrator({ db, provider: createMigrationProvider("sqlite") });
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+    database.close();
+  });
+
+  function columns(table: string): string[] {
+    return (database.prepare(`pragma table_info(${table})`).all() as { name: string }[]).map(
+      (c) => c.name,
+    );
+  }
+
+  function indexes(table: string): string[] {
+    return (database.prepare(`pragma index_list(${table})`).all() as { name: string }[]).map(
+      (i) => i.name,
+    );
+  }
+
+  it("applies on top of 0002 and keeps existing rows with a NULL tenant", async () => {
+    const to0002 = await migrator.migrateTo("0002_timestamptz");
+    if (to0002.error) throw to0002.error;
+    expect(columns("files")).not.toContain("tenant_id");
+
+    database
+      .prepare(
+        "insert into files (id, owner_id, display_name, status, created_at, updated_at) values (?, ?, ?, ?, ?, ?)",
+      )
+      .run("file-1", "user-1", "A", "active", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z");
+
+    const latest = await migrator.migrateToLatest();
+    if (latest.error) throw latest.error;
+    expect(latest.results?.map((r) => [r.migrationName, r.status])).toEqual([
+      ["0003_tenant_id", "Success"],
+    ]);
+
+    expect(columns("files")).toContain("tenant_id");
+    expect(columns("upload_sessions")).toContain("tenant_id");
+    expect(indexes("files")).toContain("idx_files_tenant_owner");
+
+    const file = await new KyselyMetadataStore(db).files.getFile("file-1");
+    expect(file?.ownerId).toBe("user-1");
+    expect(file?.tenantId).toBeUndefined();
+  });
+
+  it("rolls back to 0002 by dropping the index and columns", async () => {
+    const latest = await migrator.migrateToLatest();
+    if (latest.error) throw latest.error;
+
+    const down = await migrator.migrateDown();
+    if (down.error) throw down.error;
+
+    expect(columns("files")).not.toContain("tenant_id");
+    expect(columns("upload_sessions")).not.toContain("tenant_id");
+    expect(indexes("files")).not.toContain("idx_files_tenant_owner");
+    expect(indexes("files")).toContain("idx_files_owner");
   });
 });
 

@@ -4,6 +4,7 @@ export interface ObjectKeyPolicyInput {
   readonly fileName?: string | undefined;
   readonly mimeType?: string | undefined;
   readonly ownerId?: string | undefined;
+  readonly tenantId?: string | undefined;
   readonly prefix?: string | undefined;
 }
 
@@ -18,6 +19,13 @@ export class DefaultObjectKeyPolicy implements IObjectKeyPolicy {
 
     if (input.prefix) {
       parts.push(input.prefix.replace(/\/+$/, ""));
+    }
+
+    // [prefix/][tenantId/][ownerId/]<id>[.ext]. A tenant without an owner
+    // yields the same shape as an owner without a tenant; applications that
+    // need the two distinguishable supply their own policy.
+    if (input.tenantId) {
+      parts.push(input.tenantId);
     }
 
     if (input.ownerId) {

@@ -315,3 +315,30 @@ describe("blobReferenceSchema", () => {
     }
   });
 });
+
+describe("tenantId", () => {
+  const base = {
+    createdAt: "2025-01-01T00:00:00Z",
+    updatedAt: "2025-01-01T00:00:00Z",
+  };
+  const session = {
+    ...base,
+    id: "session-1",
+    provider: "s3",
+    bucket: "my-bucket",
+    objectKey: "acme/owner-1/file.txt",
+    mode: "multipart",
+    status: "pending",
+  };
+  const file = { ...base, id: "file-1", displayName: "report.pdf", status: "active" };
+
+  it.each([
+    ["uploadSessionSchema", uploadSessionSchema, session],
+    ["fileSchema", fileSchema, file],
+  ] as const)("%s keeps tenantId and treats it as optional", (_name, schema, valid) => {
+    const withTenant = schema.parse({ ...valid, tenantId: "acme" });
+    expect(withTenant.tenantId).toBe("acme");
+    expect(schema.parse(valid).tenantId).toBeUndefined();
+    expect(schema.safeParse({ ...valid, tenantId: 42 }).success).toBe(false);
+  });
+});

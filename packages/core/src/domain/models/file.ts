@@ -4,6 +4,7 @@ import type { FileStatus } from "@/domain/enums/file-status";
 export interface File {
   readonly id: string;
   readonly ownerId?: string | undefined;
+  readonly tenantId?: string | undefined;
   readonly displayName: string;
   readonly mimeType?: string | undefined;
   readonly currentVersionId?: string | undefined;

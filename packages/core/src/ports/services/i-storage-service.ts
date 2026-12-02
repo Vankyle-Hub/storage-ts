@@ -24,6 +24,12 @@ export interface CreateUploadSessionRequest {
   readonly expectedSize?: number | undefined;
   readonly expectedSha256?: string | undefined;
   readonly ownerId?: string | undefined;
+  /**
+   * Tenant (organization) the upload belongs to. An opaque string, stored
+   * on the session and placed before `ownerId` in the default object key.
+   * The file created at completion inherits it.
+   */
+  readonly tenantId?: string | undefined;
   readonly createdBy?: string | undefined;
   readonly metadata?: JsonObject | undefined;
   readonly expiresInSeconds?: number | undefined;
@@ -93,6 +99,12 @@ export interface CompleteUploadSessionRequest {
   readonly createFile?: {
     readonly displayName: string;
     readonly ownerId?: string | undefined;
+    /**
+     * Defaults to the session's `tenantId`. The tenant is part of the
+     * object key and cannot be changed here: a value that differs from the
+     * session's is refused with `ValidationError` (`field: "tenantId"`).
+     */
+    readonly tenantId?: string | undefined;
     readonly parentId?: string | undefined;
     readonly mimeType?: string | undefined;
     readonly metadata?: JsonObject | undefined;
@@ -214,6 +226,9 @@ export interface IStorageService {
    * @throws UploadSessionStateError when the session is already completed
    *   or aborted. A session can be completed once.
    * @throws UploadSessionExpiredError when the session has expired.
+   * @throws ValidationError (`field: "tenantId"`) when `createFile.tenantId`
+   *   is given and differs from the session's `tenantId`. Raised before any
+   *   provider call or metadata write; the session stays open.
    * @throws UploadSizeMismatchError when the session declared `expectedSize`
    *   and the stored object has a different size.
    * @throws UploadEtagMismatchError when `request.etag` is given and differs
