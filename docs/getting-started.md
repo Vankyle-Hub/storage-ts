@@ -207,6 +207,8 @@ const { session, uploadUrl } = await storageService.createUploadSession({
 
 Pass `expectedSize` whenever the client can tell you the file size. On S3-compatible storage it is bound into the presigned URL: an upload of any other size is rejected by the storage itself (HTTP 403) and nothing is stored. On Azure Blob the URL cannot be size-bound, so the size is checked when you call `completeUploadSession`. Either way `completeUploadSession` verifies it.
 
+In a multi-tenant application, pass the tenant (organization) as well: `tenantId: currentOrg.id`. It is stored on the session and on the file created at completion, and the default object key becomes `<tenantId>/<ownerId>/<uuid>.<ext>`. Both ids are opaque to the library; add your own foreign keys to the `files` table if you want them. The Kysely stores need migration `0003_tenant_id` (see [Database Migrations](migrations.md)).
+
 **Step 2 — Client: PUT directly to storage**
 
 ```typescript

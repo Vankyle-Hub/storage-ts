@@ -156,6 +156,7 @@ Represents an in-progress upload. Abstracts over S3 multipart upload, Azure bloc
 | `providerSessionData` | `JsonObject?` | Provider-specific metadata |
 | `createdBy` | `string?` | User/identity that initiated the upload |
 | `ownerId` | `string?` | Future owner of the file |
+| `tenantId` | `string?` | Tenant (organization) of the upload; placed in the object key and inherited by the file |
 | `metadata` | `JsonObject?` | Application-defined metadata |
 | `createdAt` / `updatedAt` | `Date` | |
 | `expiresAt` / `completedAt` / `abortedAt` | `Date?` | Lifecycle timestamps |
@@ -204,6 +205,7 @@ A user-facing logical file. Does not directly reference an object store key — 
 |---|---|---|
 | `id` | `string` | |
 | `ownerId` | `string?` | |
+| `tenantId` | `string?` | Tenant (organization); fixed at creation, equal to the session's |
 | `displayName` | `string` | User-visible name |
 | `mimeType` | `string?` | |
 | `currentVersionId` | `string?` | FK → `FileVersion` |
@@ -407,6 +409,7 @@ A session is open while its status is `pending` or `in-progress` and its `expire
 
 - Checks run in the order: session exists → capability → mode → status → expiry, and always before any provider call or metadata write.
 - Expiry is evaluated when the operation is called. It is not a stored status, and a session without `expiresAt` never expires.
+- The file created by `completeUploadSession` gets the session's `tenantId`. The tenant is part of the object key, so it cannot be changed at completion: a `createFile.tenantId` that differs from the session's is refused with `ValidationError` (`field: "tenantId"`) before any provider call. (`ownerId`, by contrast, may be overridden there.)
 - A session is completed at most once. If two `completeUploadSession` calls race past the status check, the blob's unique locator decides: the loser gets `MetadataConflictError` from the Kysely store.
 - `abortUploadSession` aborts any open session, expired ones included (that is how they are cleaned up); it does nothing for an already aborted session and throws `UploadSessionStateError` for a completed one.
 - A presigned part URL is valid for `defaultUploadExpiresInSeconds`, capped at the time the session has left.
@@ -417,12 +420,14 @@ A session is open while its status is `pending` or `in-progress` and its `expire
 `DefaultObjectKeyPolicy` generates deterministic object keys:
 
 ```
-[prefix/][ownerId/]<uuid>[.ext]
+[prefix/][tenantId/][ownerId/]<uuid>[.ext]
 ```
+
+Without `tenantId` the key is the same as before 0.7.0. A key with a tenant but no owner (`<prefix>/<tenantId>/<uuid>`) has the same shape as one with an owner but no tenant; applications that need to tell them apart supply their own policy. Ids are inserted verbatim.
 
 Override by implementing `IObjectKeyPolicy` and passing it in `objectKeyPolicy`.
 
-Whatever the policy returns is validated by `createUploadSession` before anything is uploaded or stored: the key must be non-empty and at most `MAX_OBJECT_KEY_BYTES` (1024) **UTF-8 bytes**, otherwise a `ValidationError` (`field: "objectKey"`) is thrown. 1024 bytes is the object key limit of S3 and R2, and it keeps the `(provider, bucket, object_key)` unique index entry within the limits of every supported metadata database. Keep `objectKeyPrefix` and owner ids short enough to leave room for the generated id and extension.
+Whatever the policy returns is validated by `createUploadSession` before anything is uploaded or stored: the key must be non-empty and at most `MAX_OBJECT_KEY_BYTES` (1024) **UTF-8 bytes**, otherwise a `ValidationError` (`field: "objectKey"`) is thrown. 1024 bytes is the object key limit of S3 and R2, and it keeps the `(provider, bucket, object_key)` unique index entry within the limits of every supported metadata database. Keep `objectKeyPrefix`, tenant ids and owner ids short enough to leave room for the generated id and extension.
 
 ---
 
