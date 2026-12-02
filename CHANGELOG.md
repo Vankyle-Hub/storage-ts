@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 This release has a database migration. Run `0003_tenant_id` before
 deploying it (Kysely stores), even if you do not use `tenantId`.
@@ -26,6 +26,10 @@ deploying it (Kysely stores), even if you do not use `tenantId`.
 
 Custom `IFileStore` / `IUploadSessionStore` implementations keep compiling
 but should persist `tenantId` from the create inputs.
+
+All packages are versioned together, so every package is published as
+0.7.0. A pre-release, `0.7.0-beta.0`, was published to npm under the `beta`
+dist-tag from the same code; move from it to 0.7.0.
 
 ## 0.6.1
 
